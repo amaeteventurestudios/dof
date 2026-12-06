@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Depth of Field Simulator in 3D · Amaete</title>
+<meta name="description" content="See depth of field in 3D. Set the lens, aperture, distance and sensor, watch the sharp zone grow and shrink around your subject, and look through the lens at real blur and bokeh.">
+<link rel="icon" href="./favicon.svg">
+<link rel="canonical" href="https://dof-simulator.amaete.com/">
+<meta name="theme-color" content="#0c0d10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Amaete DoF Simulator">
+<meta property="og:url" content="https://dof-simulator.amaete.com/">
+<meta property="og:title" content="Depth of Field Simulator in 3D">
+<meta property="og:description" content="Watch the sharp zone grow and shrink around your subject, then look through the lens at real blur and bokeh.">
+<meta property="og:image" content="https://dof-simulator.amaete.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Depth of Field Simulator in 3D">
+<meta name="twitter:description" content="Watch the sharp zone grow and shrink around your subject, then look through the lens at real blur and bokeh.">
+<meta name="twitter:image" content="https://dof-simulator.amaete.com/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Amaete DoF Simulator","url":"https://dof-simulator.amaete.com/","applicationCategory":"PhotographyApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"A 3D depth of field simulator: focal length, aperture, distance and sensor size, with real lens blur and bokeh."}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/app.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="Amaete DoF Simulator home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.6"/><g class="iris" fill="currentColor"><path d="M16 4.5l5.2 9-3 1.7z"/><path d="M27.5 16l-9 5.2-1.7-3z"/><path d="M16 27.5l-5.2-9 3-1.7z"/><path d="M4.5 16l9-5.2 1.7 3z"/></g></svg>
+    <span><b>Amaete</b> DoF Simulator</span>
+  </a>
+  <nav class="tnav">
+    <a href="#guide">How it works</a>
+    <div class="seg" id="units" role="group" aria-label="Units"><button data-u="imperial">ft</button><button data-u="metric">m</button></div>
+    <button class="btn ghost" id="share" title="Copy a link to these settings"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Share</span></button>
+  </nav>
+</header>
+
+<main class="app" id="app">
+  <section class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="lensframe" id="lensframe">
+      <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+      <div class="lf-top"><span class="rec"></span><span id="lfInfo">85 mm · f/1.8</span></div>
+      <div class="lf-bot"><span id="lfFocus">Focus 8.2 ft</span><button id="swap" class="swap" title="Swap the big and small views"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button></div>
+      <div class="focusring" id="focusring"></div>
+    </div>
+    <div class="viewtag" id="viewtag"><div class="seg vsw" id="views"><button data-v="lens">Lens view</button><button data-v="set">Set view</button></div><small id="vtHint"></small></div>
+    <div class="stagebtns">
+      <button class="chipbtn" id="tPeak" aria-pressed="false" title="Outline what is in focus">Peaking</button>
+      <button class="chipbtn" id="tLook" title="Change the time of day">Dusk</button>
+      <button class="chipbtn icon" id="recenter" title="Frame the set again"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+    </div>
+    <div class="ruler" id="ruler">
+      <svg id="rulerSvg" preserveAspectRatio="none"></svg>
+      <div class="rk" id="rkSubject" title="Drag to move the subject"></div>
+      <div class="rk focus" id="rkFocus" title="Drag to move the focus"></div>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel">
+    <div class="sum" id="sum">
+      <div class="sum-line">Sharp from <b id="sNear">–</b> to <b id="sFar">–</b></div>
+      <div class="sum-big"><span id="sTotal">–</span><small>total depth of field</small></div>
+      <div class="split"><div class="sb front" id="sbFront"></div><div class="sb back" id="sbBack"></div></div>
+      <div class="split-l"><span id="sFront">–</span><span id="sBack">–</span></div>
+    </div>
+
+    <div class="presets-wrap">
+      <div class="ph"><h3>Try a shot</h3><div class="arrows"><button id="pPrev" aria-label="Previous presets">‹</button><button id="pNext" aria-label="More presets">›</button></div></div>
+      <div class="presets" id="presets"></div>
+    </div>
+
+    <div class="ctl">
+      <div class="ch"><label for="rF">Focal length</label><output id="oF">85 mm</output></div>
+      <input type="range" id="rF" min="0" max="1000" step="1">
+      <div class="hint" id="hF">Longer lenses magnify and flatten the scene.</div>
+    </div>
+    <div class="ctl">
+      <div class="ch"><label for="rN">Aperture</label><output id="oN">f/1.8</output></div>
+      <input type="range" id="rN" min="0" max="30" step="1">
+      <div class="hint">Smaller f-number, wider opening, thinner sharp zone.</div>
+    </div>
+    <div class="ctl">
+      <div class="ch"><label for="rS">Focus distance</label><output id="oS">8.2 ft</output></div>
+      <input type="range" id="rS" min="0" max="1000" step="1">
+      <div class="hint"><button class="link" id="lockBtn" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Focus follows the subject</span></button></div>
+    </div>
+    <div class="ctl" id="ctlSubj">
+      <div class="ch"><label for="rD">Subject distance</label><output id="oD">8.2 ft</output></div>
+      <input type="range" id="rD" min="0" max="1000" step="1">
+    </div>
+    <div class="ctl">
+      <div class="ch"><label>Sensor</label><output id="oSen">Full frame · 1.0x</output></div>
+      <div class="sensors" id="sensors"></div>
+    </div>
+    <div class="ctl">
+      <div class="ch"><label>Subject</label></div>
+      <div class="seg wide" id="subjects"><button data-k="person">Person</button><button data-k="dog">Dog</button><button data-k="flower">Flower</button></div>
+    </div>
+    <div class="ctl">
+      <div class="ch"><label>Bokeh shape</label></div>
+      <div class="seg wide" id="blades"><button data-b="0">Round</button><button data-b="9">9 blades</button><button data-b="6">6 blades</button></div>
+    </div>
+
+    <div class="facts" id="facts"></div>
+
+    <div class="ctl">
+      <div class="ch"><label>Sharpness standard</label><output id="oCoc">0.030 mm</output></div>
+      <div class="seg wide" id="cocs"><button data-c="loose">Phone screen</button><button data-c="standard">Standard print</button><button data-c="strict">Big print</button></div>
+      <div class="hint">The circle of confusion: the biggest blur spot that still looks sharp.</div>
+    </div>
+  </aside>
+</main>
+
+<section class="guide" id="guide">
+  <div class="g-in">
+    <h2>How depth of field works</h2>
+    <p class="lede">A lens focuses at exactly one distance. Things a little nearer or farther still look sharp, until their blur spots grow past what your eye can notice. That band of sharpness is the depth of field. Four things set it.</p>
+    <div class="cards">
+      <article class="card">
+        <svg viewBox="0 0 200 120" class="anim a-ap"><circle cx="100" cy="60" r="44" class="rim"/><g class="blades"><path d="M100 16 L126 58 L100 60Z"/><path d="M144 60 L102 86 L100 60Z"/><path d="M100 104 L74 62 L100 60Z"/><path d="M56 60 L98 34 L100 60Z"/></g><circle cx="100" cy="60" r="12" class="hole"/></svg>
+        <h3>Aperture</h3>
+        <p>The opening inside the lens. Open it wide (f/1.4) and light arrives from a broad cone, so anything off the focus distance spreads into a big disc. Close it down (f/16) and the cone narrows: more of the scene looks sharp.</p>
+      </article>
+      <article class="card">
+        <svg viewBox="0 0 200 120" class="anim a-fl"><rect x="20" y="48" width="34" height="24" rx="4" class="body"/><rect x="54" y="52" width="30" height="16" rx="3" class="barrel"/><path d="M84 60 L190 22 M84 60 L190 98" class="cone"/><path d="M84 60 L190 44 M84 60 L190 76" class="cone2"/></svg>
+        <h3>Focal length</h3>
+        <p>A longer lens magnifies the subject and the blur behind it. Step back to keep the same framing and the sharp zone ends up close to the same, but the background blur grows: that is why 85 mm and 135 mm are portrait lenses.</p>
+      </article>
+      <article class="card">
+        <svg viewBox="0 0 200 120" class="anim a-ds"><line x1="14" y1="96" x2="186" y2="96" class="ground"/><rect x="18" y="74" width="16" height="12" rx="2" class="body"/><g class="walker"><circle cx="0" cy="54" r="7"/><rect x="-6" y="62" width="12" height="26" rx="5"/></g><rect class="zone" y="40" height="56" rx="4"/></svg>
+        <h3>Distance</h3>
+        <p>Focus close and the sharp zone is paper thin. Focus far and it stretches out, faster and faster, until at the hyperfocal distance everything from half that distance to the horizon looks sharp.</p>
+      </article>
+      <article class="card">
+        <svg viewBox="0 0 200 120" class="anim a-sn"><rect x="40" y="22" width="120" height="80" rx="3" class="s1"/><rect x="62" y="37" width="78" height="52" rx="3" class="s2"/><rect x="83" y="50" width="36" height="27" rx="3" class="s3"/></svg>
+        <h3>Sensor size</h3>
+        <p>For the same picture, a bigger sensor needs a longer lens or a closer subject, and both shrink the sharp zone. A phone's tiny sensor keeps nearly everything sharp, which is why phones fake the blur in software.</p>
+      </article>
+    </div>
+    <div class="words">
+      <div><h4>Circle of confusion</h4><p>The largest blur spot that still reads as a sharp point. About 1/1500 of the sensor's diagonal for a normal print.</p></div>
+      <div><h4>Hyperfocal distance</h4><p>Focus here and the sharp zone reaches from half this distance all the way to infinity. Landscape shooters live on it.</p></div>
+      <div><h4>Bokeh</h4><p>The look of the blur. Each out-of-focus light becomes a disc shaped like the aperture: round wide open, a polygon when the blades close.</p></div>
+      <div><h4>Focus peaking</h4><p>A camera aid that outlines the sharp edges. Turn it on above the view and watch the green edges walk with the focus.</p></div>
+    </div>
+  </div>
+  <footer class="foot">
+    <div class="wordmark" aria-hidden="true">DEPTH OF FIELD</div>
+    <div class="f-row">
+      <span>© <span id="yr">2026</span> Amaete. Made with three.js.</span>
+      <span class="f-links"><a href="https://worlds.amaete.com">3D Worlds</a><a href="https://cutaways.amaete.com">Cutaways</a><a href="https://circuits.amaete.com">Circuits</a><a href="https://chemlab.amaete.com">Chem Lab</a></span>
+    </div>
+  </footer>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

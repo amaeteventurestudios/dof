@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://dof-simulator.amaete.com/sitemap.xml

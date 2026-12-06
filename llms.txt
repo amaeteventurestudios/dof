@@ -1,0 +1,3 @@
+# Amaete DoF Simulator
+> A free 3D depth of field simulator for photographers and filmmakers.
+- https://dof-simulator.amaete.com/ : set focal length, aperture, focus distance and sensor size; see near and far limits, total depth of field, hyperfocal distance, background blur and diffraction; look through the lens at simulated blur and bokeh. Feet or metres.
