@@ -134,7 +134,7 @@ export class LensDOF {
         vec4 b = texture2D(tBlur, vUv);
         float t = uOff > .5 ? 0. : smoothstep(.6, 1.6, max(r, b.a * 2.));
         vec3 c = mix(sharp, b.rgb, t);
-        vec3 o = aces(c);
+        vec3 o = min(c * uExposure, vec3(1.));
         // focus peaking: outline what is inside the circle of confusion
         if (uPeak > .5) {
           float D = d * 1000.;

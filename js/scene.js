@@ -69,99 +69,49 @@ function labelTex(text, { bg = '#f5efe6', fg = '#1d1a17', w = 256, h = 128, font
   });
 }
 
-// ---------- subjects ----------
-function person() {
-  const g = new THREE.Group();
-  const skin = std('#8a5a3c', { roughness: 0.6 });
-  const shirt = std('#d4583f', { roughness: 0.85 });
-  const coat = std('#2c3a4a', { roughness: 0.9 });
-  const trouser = std('#24282e');
-  const shoe = std('#151515', { roughness: 0.5 });
-  const hair = std('#1a1410', { roughness: 0.9 });
-  const add = (geo, mat, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
-  // legs
-  add(new THREE.CapsuleGeometry(0.075, 0.72, 6, 14), trouser, -0.1, 0.47, 0);
-  add(new THREE.CapsuleGeometry(0.075, 0.72, 6, 14), trouser, 0.1, 0.47, 0);
-  add(new RoundedBoxGeometry(0.13, 0.08, 0.26, 3, 0.03), shoe, -0.1, 0.04, 0.05);
-  add(new RoundedBoxGeometry(0.13, 0.08, 0.26, 3, 0.03), shoe, 0.1, 0.04, 0.05);
-  // torso (coat open over the shirt)
-  add(new RoundedBoxGeometry(0.42, 0.62, 0.24, 4, 0.1), coat, 0, 1.17, 0);
-  add(new RoundedBoxGeometry(0.16, 0.5, 0.02, 2, 0.01), shirt, 0, 1.2, 0.12);
-  add(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 20), coat, 0, 0.9, 0);
-  // arms
-  add(new THREE.CapsuleGeometry(0.06, 0.52, 6, 12), coat, -0.27, 1.13, 0.02, 0, 0.08);
-  add(new THREE.CapsuleGeometry(0.06, 0.52, 6, 12), coat, 0.27, 1.13, 0.02, 0, -0.08);
-  add(new THREE.SphereGeometry(0.055, 12, 10), skin, -0.3, 0.82, 0.03);
-  add(new THREE.SphereGeometry(0.055, 12, 10), skin, 0.3, 0.82, 0.03);
-  // neck, head, hair
-  add(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 12), skin, 0, 1.52, 0);
-  const head = add(new THREE.SphereGeometry(0.115, 24, 18), skin, 0, 1.65, 0);
-  head.scale.set(0.92, 1.1, 1);
-  const h = add(new THREE.SphereGeometry(0.13, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, 0, 1.672, -0.018, -0.42);
-  h.scale.set(0.97, 1.12, 1.04);
-  const back = add(new THREE.SphereGeometry(0.118, 20, 14), hair, 0, 1.655, -0.035); back.scale.set(0.95, 1.02, 0.9);
-  const eye = std('#0c0a09', { roughness: 0.2 });
-  add(new THREE.SphereGeometry(0.012, 8, 6), eye, -0.04, 1.67, 0.104);
-  add(new THREE.SphereGeometry(0.012, 8, 6), eye, 0.04, 1.67, 0.104);
-  add(new THREE.ConeGeometry(0.018, 0.05, 10), skin, 0, 1.635, 0.115, Math.PI / 2 + 0.25);
-  for (const x of [-0.105, 0.105]) add(new THREE.SphereGeometry(0.025, 10, 8), skin, x, 1.645, 0).scale.set(0.5, 1, 0.8);
-  add(new THREE.BoxGeometry(0.045, 0.008, 0.01), std('#5a2a20'), 0, 1.585, 0.105);
-  add(new THREE.SphereGeometry(0.012, 8, 6), std('#ffffff', { roughness: 0.2 }), -0.04, 1.67, 0.098).scale.set(1.6, 1, 1);
-  add(new THREE.SphereGeometry(0.012, 8, 6), std('#ffffff', { roughness: 0.2 }), 0.04, 1.67, 0.098).scale.set(1.6, 1, 1);
-  g.userData = { eye: 1.62, height: 1.75, front: 0.11, name: 'Person' };
-  return g;
+// ---------- subjects: real photos (Pexels), cut out, standing as cards ----------
+// h: real height in metres; fx, fy: where the face is in the picture (0..1 from left, from top); base: stand height.
+export const SUBJECTS = {
+  person: { src: 'photos/person.webp', h: 1.78, fx: 0.5, fy: 0.075, name: 'Person' },
+  dog: { src: 'photos/dog.webp', h: 0.82, fx: 0.22, fy: 0.13, name: 'Dog' },
+  flower: { src: 'photos/flower.webp', h: 0.68, fx: 0.235, fy: 0.29, base: 0.78, name: 'Flower' },
+};
+export const BACKDROPS = { dusk: 'photos/night.jpg', day: 'photos/day.jpg' };
+const loader = new THREE.TextureLoader();
+const texCache = {};
+function photoTex(src, onLoad) {
+  if (texCache[src]) { if (texCache[src].image) onLoad?.(); else texCache[src].userData.wait.push(onLoad); return texCache[src]; }
+  const t = loader.load(src, () => { for (const f of t.userData.wait) f?.(); });
+  t.userData.wait = [onLoad];
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  texCache[src] = t; return t;
 }
 
-function dog() {
+function photoSubject(kind, onLoad) {
+  const S = SUBJECTS[kind] || SUBJECTS.person;
   const g = new THREE.Group();
-  const fur = std('#b8834e', { roughness: 0.9 });
-  const dark = std('#3a2618', { roughness: 0.9 });
-  const nose = std('#111', { roughness: 0.3 });
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
-  // sitting dog facing the camera
-  const body = add(new THREE.CapsuleGeometry(0.15, 0.22, 8, 16), fur, 0, 0.34, -0.06, -0.35);
-  body.scale.set(1, 1, 1.1);
-  add(new THREE.SphereGeometry(0.17, 18, 14), fur, 0, 0.2, -0.16);
-  for (const x of [-0.07, 0.07]) {
-    add(new THREE.CapsuleGeometry(0.035, 0.26, 4, 10), fur, x, 0.16, 0.06);
-    add(new THREE.SphereGeometry(0.045, 10, 8), fur, x, 0.03, 0.09);
+  const card = new THREE.Group(); g.add(card);
+  const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  const base = S.base || 0;
+  const tex = photoTex(S.src, () => {
+    const asp = tex.image.width / tex.image.height;
+    const w = S.h * asp;
+    mesh.scale.set(w, S.h, 1);
+    mesh.position.set((0.5 - S.fx) * w, base + S.h / 2, 0);
+    onLoad?.();
+  });
+  mat.map = tex;
+  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5 });
+  mesh.castShadow = true;
+  card.add(mesh);
+  if (base) { // a plinth for the vase
+    const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, base, 32), std('#e9e1d6', { roughness: 0.5 }));
+    pl.position.y = base / 2; pl.castShadow = true; card.add(pl);
   }
-  for (const x of [-0.13, 0.13]) add(new THREE.SphereGeometry(0.09, 12, 10), fur, x, 0.1, -0.12).scale.set(0.7, 0.9, 1.4);
-  const head = add(new THREE.SphereGeometry(0.12, 20, 16), fur, 0, 0.6, 0.02);
-  head.scale.set(1, 0.95, 1.05);
-  add(new THREE.CapsuleGeometry(0.055, 0.07, 6, 12), fur, 0, 0.56, 0.12, Math.PI / 2);
-  add(new THREE.SphereGeometry(0.026, 10, 8), nose, 0, 0.575, 0.205);
-  for (const s of [-1, 1]) {
-    const ear = add(new THREE.SphereGeometry(0.06, 10, 8), dark, s * 0.1, 0.62, -0.01, 0, 0, s * 0.5);
-    ear.scale.set(0.45, 1.3, 0.8);
-    add(new THREE.SphereGeometry(0.014, 8, 6), nose, s * 0.045, 0.63, 0.115);
-  }
-  add(new THREE.CapsuleGeometry(0.025, 0.22, 4, 8), fur, 0.12, 0.08, -0.3, 0, 0, 1.2);
-  g.userData = { eye: 0.6, height: 0.72, front: 0.12, name: 'Dog' };
+  g.userData = { eye: base + S.h * (1 - S.fy), height: base + S.h, front: 0, name: S.name, card };
   return g;
 }
-
-function flower() {
-  const g = new THREE.Group();
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.CylinderGeometry(0.2, 0.22, 0.75, 28), std('#e9e1d6', { roughness: 0.5 }), 0, 0.375, 0);
-  add(new THREE.CylinderGeometry(0.12, 0.09, 0.2, 24), std('#c0613c', { roughness: 0.7 }), 0, 0.85, 0);
-  add(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 24), std('#3b2a1e'), 0, 0.94, 0);
-  const stem = std('#4f7a3a');
-  add(new THREE.CylinderGeometry(0.008, 0.01, 0.42, 8), stem, 0, 1.15, 0);
-  const leaf = add(new THREE.SphereGeometry(0.06, 12, 8), stem, 0.05, 1.07, 0.02); leaf.scale.set(1, 0.25, 0.5);
-  const petal = std('#f2b632', { roughness: 0.6 });
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2;
-    const p = add(new THREE.SphereGeometry(0.045, 10, 6), petal, Math.cos(a) * 0.07, 1.37 + Math.sin(a) * 0.07, 0.02);
-    p.scale.set(Math.abs(Math.cos(a)) * 0.6 + 0.4, Math.abs(Math.sin(a)) * 0.6 + 0.4, 0.2);
-  }
-  add(new THREE.SphereGeometry(0.045, 16, 10), std('#4a2a12', { roughness: 0.9 }), 0, 1.37, 0.03).scale.set(1, 1, 0.45);
-  g.userData = { eye: 1.37, height: 1.45, front: 0.03, name: 'Flower' };
-  return g;
-}
-
-export const SUBJECTS = { person, dog, flower };
 
 // ---------- the street ----------
 export function buildSet(scene) {
@@ -326,15 +276,39 @@ export function buildSet(scene) {
   scene.fog = new THREE.Fog('#2a3350', 60, 420);
   W.fog = scene.fog;
 
-  // the subject
-  W.subjectHolder = new THREE.Group(); L0.add(W.subjectHolder);
-  W.setSubject = (kind) => {
+  // the street is only seen from the set camera (layer 2); the lens sees the photos (layer 0)
+  L0.traverse(o => o.layers.set(2));
+  sky.layers.set(2);
+
+  // the subject: a photo card
+  W.subjectHolder = new THREE.Group(); scene.add(W.subjectHolder);
+  W.setSubject = (kind, onLoad) => {
     W.subjectHolder.clear();
-    const s = (SUBJECTS[kind] || person)();
-    s.traverse(o => { o.layers.set(0); });
+    const s = photoSubject(kind, onLoad);
     W.subjectHolder.add(s);
     W.subject = s;
     return s;
+  };
+
+  // the backdrop: a photo wall at the background distance, with its bright lights lifted so they bloom into bokeh
+  const bdU = { map: { value: null }, uBoost: { value: 3 } };
+  W.backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: bdU, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D map; uniform float uBoost; varying vec2 vUv;
+      vec3 lin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
+      void main(){
+        vec3 s = texture2D(map, vUv).rgb;
+        vec3 c = lin(s);
+        float l = max(s.r, max(s.g, s.b));
+        c *= 1. + uBoost * pow(smoothstep(.78, 1., l), 2.);
+        gl_FragColor = vec4(c, 1.);
+      }`,
+  }));
+  scene.add(W.backdrop);
+  W.setBackdrop = (look, onLoad) => {
+    const t = photoTex(BACKDROPS[look] || BACKDROPS.dusk, () => { W.backdrop.userData.asp = t.image.width / t.image.height; onLoad?.(); });
+    bdU.map.value = t; bdU.uBoost.value = look === 'day' ? 1.2 : 4;
   };
 
   // looks: dusk (lights on, best bokeh) and day
@@ -346,6 +320,7 @@ export function buildSet(scene) {
       W.sun.color.set('#fff1dc'); W.sun.intensity = 3.2;
       W.fog.color.set('#c9d8e6'); W.fog.near = 80; W.fog.far = 600;
       W.key.intensity = 0;
+      W.setBackdrop?.('day', W.onPhoto);
       for (const m of W.windows) m.emissiveIntensity = 0;
       W.bulbs[0].emissiveIntensity = 0.4; W.bulbs[1].emissiveIntensity = 0.6; W.bulbs[2].emissiveIntensity = 0.5;
     } else {
@@ -354,6 +329,7 @@ export function buildSet(scene) {
       W.sun.color.set('#ff9e6b'); W.sun.intensity = 1.1;
       W.fog.color.set('#3b3550'); W.fog.near = 50; W.fog.far = 380;
       W.key.intensity = 26;
+      W.setBackdrop?.('dusk', W.onPhoto);
       for (const m of W.windows) m.emissiveIntensity = 2.4;
       W.bulbs[0].emissiveIntensity = 7; W.bulbs[1].emissiveIntensity = 12; W.bulbs[2].emissiveIntensity = 9;
     }

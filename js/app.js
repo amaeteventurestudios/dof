@@ -13,27 +13,27 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------------- state ----------------
 const PRESETS = [
-  { name: 'Portrait', sub: '85 mm · f/1.8', s: { sensor: 'ff', f: 85, N: 1.8, subject: 2.6, kind: 'person', look: 'dusk' } },
-  { name: 'Headshot', sub: '135 mm · f/2', s: { sensor: 'ff', f: 135, N: 2, subject: 2.2, kind: 'person', look: 'dusk' } },
-  { name: 'Street', sub: '35 mm · f/8', s: { sensor: 'ff', f: 35, N: 8, subject: 4, kind: 'person', look: 'day' } },
-  { name: 'Landscape', sub: '24 mm · f/11 · hyperfocal', s: { sensor: 'ff', f: 24, N: 11, subject: 9, kind: 'person', look: 'day', hyper: true } },
-  { name: 'Phone', sub: '24 mm equiv · f/1.8', s: { sensor: 'phone', f: 6.9, N: 1.8, subject: 1.6, kind: 'person', look: 'dusk' } },
-  { name: 'Pet', sub: 'APS-C · 56 mm · f/1.4', s: { sensor: 'apsc', f: 56, N: 1.4, subject: 1.4, kind: 'dog', look: 'dusk' } },
-  { name: 'Wildlife', sub: '600 mm · f/4', s: { sensor: 'ff', f: 600, N: 4, subject: 22, kind: 'dog', look: 'day' } },
-  { name: 'Close-up', sub: '100 mm · f/2.8', s: { sensor: 'ff', f: 100, N: 2.8, subject: 1.1, kind: 'flower', look: 'dusk' } },
-  { name: 'Cinema', sub: 'Super 35 · 50 mm · f/2.8', s: { sensor: 's35', f: 50, N: 2.8, subject: 3, kind: 'person', look: 'dusk' } },
-  { name: 'Medium format', sub: '110 mm · f/2', s: { sensor: 'mf', f: 110, N: 2, subject: 3, kind: 'person', look: 'dusk' } },
+  { name: 'Portrait', sub: '85 mm · f/1.8', s: { sensor: 'ff', f: 85, N: 1.8, subject: 2.6, kind: 'person', look: 'dusk', bg: 25 } },
+  { name: 'Headshot', sub: '135 mm · f/2', s: { sensor: 'ff', f: 135, N: 2, subject: 2.2, kind: 'person', look: 'dusk', bg: 30 } },
+  { name: 'Street', sub: '35 mm · f/8', s: { sensor: 'ff', f: 35, N: 8, subject: 4, kind: 'person', look: 'day', bg: 30 } },
+  { name: 'Landscape', sub: '24 mm · f/11 · hyperfocal', s: { sensor: 'ff', f: 24, N: 11, subject: 9, kind: 'person', look: 'day', hyper: true, bg: 60 } },
+  { name: 'Phone', sub: '24 mm equiv · f/1.8', s: { sensor: 'phone', f: 6.9, N: 1.8, subject: 1.6, kind: 'person', look: 'dusk', bg: 20 } },
+  { name: 'Pet', sub: 'APS-C · 56 mm · f/1.4', s: { sensor: 'apsc', f: 56, N: 1.4, subject: 2.2, kind: 'dog', look: 'dusk', bg: 15 } },
+  { name: 'Wildlife', sub: '600 mm · f/4', s: { sensor: 'ff', f: 600, N: 4, subject: 22, kind: 'dog', look: 'day', bg: 70 } },
+  { name: 'Close-up', sub: '100 mm · f/2.8', s: { sensor: 'ff', f: 100, N: 2.8, subject: 1.1, kind: 'flower', look: 'dusk', bg: 8 } },
+  { name: 'Cinema', sub: 'Super 35 · 50 mm · f/2.8', s: { sensor: 's35', f: 50, N: 2.8, subject: 3, kind: 'person', look: 'dusk', bg: 20 } },
+  { name: 'Medium format', sub: '110 mm · f/2', s: { sensor: 'mf', f: 110, N: 2, subject: 3, kind: 'person', look: 'dusk', bg: 20 } },
 ];
 
 const st = {
   sensor: 'ff', f: 85, N: 1.8, subject: 2.6, focus: 2.6, link: true, kind: 'person', look: 'dusk',
-  blades: 0, peak: false, coc: 'standard', units: 'imperial', big: touch ? 'lens' : 'set',
+  blades: 0, peak: false, coc: 'standard', units: 'imperial', big: touch ? 'lens' : 'set', bg: 25,
 };
 // restore from the link
 try {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.has('f')) {
-    for (const k of ['f', 'N', 'subject', 'focus']) if (h.has(k)) st[k] = +h.get(k);
+    for (const k of ['f', 'N', 'subject', 'focus', 'bg']) if (h.has(k)) st[k] = +h.get(k);
     for (const k of ['sensor', 'kind', 'look', 'coc', 'units']) if (h.has(k)) st[k] = h.get(k);
     if (h.has('blades')) st.blades = +h.get('blades');
     st.link = h.get('link') !== '0';
@@ -41,7 +41,7 @@ try {
 } catch { /* ignore */ }
 
 // shown values ease toward st, so every change animates
-const cur = { f: st.f, N: st.N, subject: st.subject, focus: st.focus, sw: sensorOf(st.sensor).w, sh: sensorOf(st.sensor).h };
+const cur = { f: st.f, N: st.N, subject: st.subject, focus: st.focus, bg: st.bg, sw: sensorOf(st.sensor).w, sh: sensorOf(st.sensor).h };
 
 // ---------------- renderer and scene ----------------
 const canvas = $('gl');
@@ -56,15 +56,16 @@ renderer.autoClear = false;
 
 const scene = new THREE.Scene();
 const W = buildSet(scene);
+W.onPhoto = () => { dirty.lens = true; };
 const H = buildHelpers(scene);
 W.setLook(st.look);
-W.setSubject(st.kind);
+W.setSubject(st.kind, W.onPhoto);
 if (st.units === 'imperial') W.setMarkerUnits('imperial');
 
 const lensCam = new THREE.PerspectiveCamera(30, 1.5, 0.03, 1400);
 lensCam.layers.set(0);
 const setCam = new THREE.PerspectiveCamera(42, 1, 0.05, 2400);
-setCam.layers.enable(1);
+setCam.layers.enable(1); setCam.layers.enable(2);
 const controls = new OrbitControls(setCam, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 0.6; controls.maxDistance = 900;
@@ -122,8 +123,14 @@ function rig() {
   lensCam.aspect = sen.w / sen.h;
   lensCam.near = Math.max(0.02, Math.min(0.15, cur.subject * 0.2));
   lensCam.updateProjectionMatrix();
-  W.subjectHolder.position.set(0, 0, -cur.subject - (W.subject.userData.front || 0));
+  W.subjectHolder.position.set(0, 0, -cur.subject);
   W.subjectHolder.rotation.y = 0;
+  // the photo backdrop: natural size is a 60 degree view at its distance, grown if the lens sees more
+  const bd = W.backdrop, asp = bd.userData.asp || 1.5, D = Math.max(cur.bg, cur.subject + 0.3);
+  const fw = sen.w * D * 1000 / v / 1000, fh = sen.h * D * 1000 / v / 1000;
+  let bw = Math.max(1.15 * D, fw * 1.08), bh = bw / asp;
+  if (bh < fh * 1.08) { bh = fh * 1.08; bw = bh * asp; }
+  bd.scale.set(bw, bh, 1); bd.position.set(0, eye, -D);
   // light follows the subject
   const sub = W.subjectHolder.position;
   if (W.look === 'day') W.sun.position.set(sub.x - 9, 16, sub.z + 8); else W.sun.position.set(sub.x + 6, 7, sub.z - 26);
@@ -173,7 +180,7 @@ const F_MIN = 4, F_MAX = 800, D_MIN = 0.2, D_MAX = 300;
 const DETENTS = [8, 10, 12, 14, 16, 18, 20, 24, 28, 35, 40, 50, 56, 70, 85, 100, 105, 135, 150, 200, 300, 400, 500, 600, 800];
 
 function setRange(el, t) { el.value = Math.round(t * 1000); el.style.setProperty('--p', (t * 100).toFixed(1) + '%'); }
-const rF = $('rF'), rN = $('rN'), rS = $('rS'), rD = $('rD');
+const rF = $('rF'), rN = $('rN'), rS = $('rS'), rD = $('rD'), rB = $('rB');
 rN.max = STOPS.length - 1;
 rF.addEventListener('input', () => {
   let f = logUn(rF.value / 1000, F_MIN, F_MAX);
@@ -183,6 +190,7 @@ rF.addEventListener('input', () => {
 });
 rN.addEventListener('input', () => { st.N = STOPS[+rN.value]; changed(); });
 rS.addEventListener('input', () => { st.focus = round2(logUn(rS.value / 1000, D_MIN, D_MAX)); if (st.link) st.subject = st.focus; changed(); });
+rB.addEventListener('input', () => { st.bg = round2(logUn(rB.value / 1000, 1, D_MAX)); changed(); });
 rD.addEventListener('input', () => { st.subject = round2(logUn(rD.value / 1000, D_MIN, D_MAX)); if (st.link) st.focus = st.subject; changed(); });
 function round2(v) { return v < 10 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; }
 
@@ -213,7 +221,7 @@ function seg(id, key, attr, cast = (v) => v, after) {
     st[key] = cast(b.dataset[attr]); changed(); after?.();
   });
 }
-seg('subjects', 'kind', 'k', String, () => { W.setSubject(st.kind); autoFrame(false, true); });
+seg('subjects', 'kind', 'k', String, () => { W.setSubject(st.kind, W.onPhoto); autoFrame(false, true); });
 seg('blades', 'blades', 'b', Number);
 seg('cocs', 'coc', 'c');
 seg('units', 'units', 'u', String, () => { localStorage.setItem('dof.units', st.units); W.setMarkerUnits(st.units); dirty.lens = true; });
@@ -240,9 +248,9 @@ let presetOn = -1;
 function applyPreset(i) {
   const p = PRESETS[i].s;
   const kindChanged = p.kind !== st.kind;
-  Object.assign(st, { sensor: p.sensor, f: p.f, N: p.N, subject: p.subject, kind: p.kind, look: p.look, link: !p.hyper });
+  Object.assign(st, { sensor: p.sensor, f: p.f, N: p.N, subject: p.subject, kind: p.kind, look: p.look, link: !p.hyper, bg: p.bg || 25 });
   if (p.hyper) { const R = compute({ ...st, focus: 1 }); st.focus = round2(R.hyper); } else st.focus = p.subject;
-  if (kindChanged) W.setSubject(st.kind);
+  if (kindChanged) W.setSubject(st.kind, W.onPhoto);
   if (W.look !== st.look) W.setLook(st.look);
   presetOn = i;
   changed(true); layout(); autoFrame(false, true);
@@ -270,7 +278,8 @@ function syncUI() {
   setRange(rF, logMap(st.f, F_MIN, F_MAX));
   let ni = STOPS.findIndex(s => s >= st.N - 1e-6); if (ni < 0) ni = STOPS.length - 1;
   rN.value = ni; rN.style.setProperty('--p', (ni / (STOPS.length - 1) * 100).toFixed(1) + '%');
-  setRange(rS, logMap(st.focus, D_MIN, D_MAX)); setRange(rD, logMap(st.subject, D_MIN, D_MAX));
+  setRange(rS, logMap(st.focus, D_MIN, D_MAX)); setRange(rD, logMap(st.subject, D_MIN, D_MAX)); setRange(rB, logMap(Math.max(st.bg, 1), 1, D_MAX));
+  $('oB').textContent = fmt(Math.max(st.bg, st.subject + 0.3));
   $('oF').innerHTML = `${st.f} mm${R.crop > 1.05 || R.crop < 0.95 ? `<small>${Math.round(R.eqF)} mm FF</small>` : ''}`;
   $('oN').textContent = `f/${fmtN(st.N)}`;
   $('oS').textContent = fmt(st.focus);
@@ -320,7 +329,7 @@ function changed(fromPreset = false) {
 let frameTimer = 0;
 const userRecently = () => performance.now() - userOrbitAt < 5000;
 function linkHash() {
-  const h = new URLSearchParams({ sensor: st.sensor, f: st.f, N: st.N, subject: st.subject, focus: st.focus, link: st.link ? 1 : 0, kind: st.kind, look: st.look, blades: st.blades, coc: st.coc, units: st.units });
+  const h = new URLSearchParams({ bg: st.bg, sensor: st.sensor, f: st.f, N: st.N, subject: st.subject, focus: st.focus, link: st.link ? 1 : 0, kind: st.kind, look: st.look, blades: st.blades, coc: st.coc, units: st.units });
   return h.toString();
 }
 $('share').addEventListener('click', async () => {
@@ -484,7 +493,7 @@ function stepValues(dt) {
   const k = REDUCED || STILL ? 1 : 1 - Math.exp(-dt * (performance.now() - t0 < 3200 ? 1.8 : 9));
   const sen = sensorOf(st.sensor);
   let moved = false;
-  for (const [key, target, log] of [['f', st.f, true], ['N', st.N, true], ['subject', st.subject, true], ['focus', st.focus, true], ['sw', sen.w, true], ['sh', sen.h, true]]) {
+  for (const [key, target, log] of [['f', st.f, true], ['N', st.N, true], ['subject', st.subject, true], ['focus', st.focus, true], ['sw', sen.w, true], ['sh', sen.h, true], ['bg', Math.max(st.bg, st.subject + 0.3), true]]) {
     const v = ease(cur[key], target, k, log);
     if (v !== cur[key]) { cur[key] = v; moved = true; }
   }
@@ -512,7 +521,7 @@ function frame(now) {
   if (dirty.lens) {
     const sen = sensorOf(st.sensor);
     const c = cocFor({ w: cur.sw, h: cur.sh }, st.coc);
-    dofFx.render(scene, lensCam, { f: cur.f, N: cur.N, focus: cur.focus, sensorW: cur.sw, coc: c, blades: st.blades, peak: st.peak, exposure: st.look === 'day' ? 0.95 : 1.15 });
+    dofFx.render(scene, lensCam, { f: cur.f, N: cur.N, focus: cur.focus, sensorW: cur.sw, coc: c, blades: st.blades, peak: st.peak, exposure: 1 });
     dirty.lens = false;
     void sen;
   }
@@ -529,7 +538,7 @@ function frame(now) {
   const order = rects.setBig ? ['set', 'lens'] : ['lens', 'set'];
   for (const k of order) {
     if (rects[k].w < 4) continue;
-    if (k === 'set') draw(rects.set, () => { renderer.clearDepth(); renderer.toneMappingExposure = W.look === 'day' ? 1.05 : 1.75; renderer.render(scene, setCam); });
+    if (k === 'set') draw(rects.set, () => { renderer.clearDepth(); const card = W.subject.userData.card; const sp = setCam.position.clone().sub(W.subjectHolder.position); card.rotation.y = Math.atan2(sp.x, sp.z); renderer.toneMappingExposure = W.look === 'day' ? 1.05 : 1.75; renderer.render(scene, setCam); card.rotation.y = 0; });
     else draw(rects.lens, () => dofFx.present());
   }
   renderer.setScissorTest(false);
@@ -556,7 +565,7 @@ requestAnimationFrame(frame);
 
 // test hooks
 window.__dof = {
-  st, cur, set(k, v) { st[k] = v; if (k === 'kind') W.setSubject(v); if (k === 'look') W.setLook(v); if (k === 'sensor') layout(); changed(); },
+  st, cur, set(k, v) { st[k] = v; if (k === 'kind') W.setSubject(v, W.onPhoto); if (k === 'look') W.setLook(v); if (k === 'sensor') layout(); changed(); },
   preset: applyPreset, swap(v) { st.big = v; layout(); }, settle() { for (const k of ['f', 'N', 'subject', 'focus']) cur[k] = st[k]; const s = sensorOf(st.sensor); cur.sw = s.w; cur.sh = s.h; frameAnim && (frameAnim.t = 0.999); stepFrame(1); dirty.lens = true; },
   og() { const h = SW / 1.5; rects.lens = { x: 0, y: (SH - h) / 2, w: SW, h }; rects.set = { x: 0, y: 0, w: 0, h: 0 }; rects.setBig = false; dofFx.setSize(SW, h); dirty.lens = true; },
   render() { last = performance.now(); frame(performance.now()); }, compute: () => compute(st),
