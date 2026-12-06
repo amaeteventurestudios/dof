@@ -529,7 +529,7 @@ function frame(now) {
   const order = rects.setBig ? ['set', 'lens'] : ['lens', 'set'];
   for (const k of order) {
     if (rects[k].w < 4) continue;
-    if (k === 'set') draw(rects.set, () => { renderer.clearDepth(); renderer.toneMappingExposure = W.look === 'day' ? 1.05 : 1.45; renderer.render(scene, setCam); });
+    if (k === 'set') draw(rects.set, () => { renderer.clearDepth(); renderer.toneMappingExposure = W.look === 'day' ? 1.05 : 1.75; renderer.render(scene, setCam); });
     else draw(rects.lens, () => dofFx.present());
   }
   renderer.setScissorTest(false);

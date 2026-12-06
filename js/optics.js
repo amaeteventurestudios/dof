@@ -71,14 +71,15 @@ export function compute(st) {
   const c = cocFor(sen, st.coc);
   const k = crop(sen);
   const d = dof({ f: st.f, N: st.N, s: st.focus, c });
-  const bInf = blurMM(st, Infinity);
+  const L = { f: st.f, N: st.N, s: st.focus };
+  const bInf = blurMM(L, Infinity);
   return {
     sen, c, crop: k, ...d,
     eqF: st.f * k, eqN: st.N * k,
     hfov: aov(sen.w, st.f, st.focus), vfov: aov(sen.h, st.f, st.focus),
     frame: frameAt(sen, st.f, st.focus),
     bgBlur: bInf / sen.w,                  // background (infinity) blur disc as a share of frame width
-    subjBlur: blurMM(st, st.subject) / sen.w,
+    subjBlur: blurMM(L, st.subject) / sen.w,
     diffN: diffractionN(c), airy: airy(st.N),
   };
 }
