@@ -124,7 +124,13 @@ export class LensDOF {
 
     this.mComp = pass(`${COMMON}
       uniform sampler2D tColor, tBlur; uniform vec2 uTexel; uniform float uPeak, uCocMM, uExposure, uOff; varying vec2 vUv;
-      vec3 aces(vec3 x){ x *= uExposure; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
+      // the same filmic curve the set view uses (three.js ACES), so both views look alike
+      vec3 rrt(vec3 v){ vec3 a = v * (v + .0245786) - .000090537; vec3 b = v * (.983729 * v + .4329510) + .238081; return a / b; }
+      vec3 aces(vec3 c){
+        const mat3 I = mat3(vec3(.59719, .07600, .02840), vec3(.35458, .90834, .13383), vec3(.04823, .01566, .83777));
+        const mat3 O = mat3(vec3(1.60475, -.10208, -.00327), vec3(-.53108, 1.10813, -.07276), vec3(-.07367, -.00605, 1.07602));
+        c *= uExposure / .6; c = O * rrt(I * c); return clamp(c, 0., 1.);
+      }
       vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       float luma(vec2 uv){ return dot(texture2D(tColor, uv).rgb, vec3(.299, .587, .114)); }
       void main(){
@@ -134,7 +140,7 @@ export class LensDOF {
         vec4 b = texture2D(tBlur, vUv);
         float t = uOff > .5 ? 0. : smoothstep(.6, 1.6, max(r, b.a * 2.));
         vec3 c = mix(sharp, b.rgb, t);
-        vec3 o = min(c * uExposure, vec3(1.));
+        vec3 o = aces(c);
         // focus peaking: outline what is inside the circle of confusion
         if (uPeak > .5) {
           float D = d * 1000.;

@@ -63,7 +63,7 @@ W.setSubject(st.kind, W.onPhoto);
 if (st.units === 'imperial') W.setMarkerUnits('imperial');
 
 const lensCam = new THREE.PerspectiveCamera(30, 1.5, 0.03, 1400);
-lensCam.layers.set(0);
+lensCam.layers.set(0); lensCam.layers.enable(2); // the lens sees the same street and photos as the set view
 const setCam = new THREE.PerspectiveCamera(42, 1, 0.05, 2400);
 setCam.layers.enable(1); setCam.layers.enable(2);
 const controls = new OrbitControls(setCam, canvas);
@@ -81,7 +81,7 @@ function layout() {
   renderer.setSize(SW, SH, false);
   const sen = sensorOf(st.sensor);
   const asp = sen.w / sen.h;
-  const ruler = $('ruler').offsetHeight + 14;
+  const ruler = 4;
   const phone = SW < 560;
   // the big view fills the stage; the small one sits bottom-right above the ruler
   const full = { x: 0, y: 0, w: SW, h: SH };
@@ -125,12 +125,15 @@ function rig() {
   lensCam.updateProjectionMatrix();
   W.subjectHolder.position.set(0, 0, -cur.subject);
   W.subjectHolder.rotation.y = 0;
-  // the photo backdrop: natural size is a 60 degree view at its distance, grown if the lens sees more
-  const bd = W.backdrop, asp = bd.userData.asp || 1.5, D = Math.max(cur.bg, cur.subject + 0.3);
-  const fw = sen.w * D * 1000 / v / 1000, fh = sen.h * D * 1000 / v / 1000;
-  let bw = Math.max(1.15 * D, fw * 1.08), bh = bw / asp;
-  if (bh < fh * 1.08) { bh = fh * 1.08; bw = bh * asp; }
-  bd.scale.set(bw, bh, 1); bd.position.set(0, eye, -D);
+  // the photo backdrop closes the street at the background distance. Its natural size is a 60 degree view at that
+  // distance and its horizon sits at the camera's eye level, so its ground meets the street's (the part below the
+  // street's ground line is hidden by the paving, from both cameras). Grown, horizon kept, if the lens sees more.
+  const bd = W.backdrop, asp = bd.userData.asp || 1.5, hz = bd.userData.hz ?? 0.5, D = Math.max(cur.bg, cur.subject + 0.3);
+  const fw = sen.w * D / v, fh = sen.h * D / v;
+  let bw = Math.max(1.15 * D, fw * 1.1), bh = bw / asp;
+  const need = Math.max(fh * 0.55 / hz, fh * 0.55 / (1 - hz)); // half the frame height, above and below the horizon
+  if (bh < need) { bh = need; bw = bh * asp; }
+  bd.scale.set(bw, bh, 1); bd.position.set(0, eye + (hz - 0.5) * bh, -D);
   // light follows the subject
   const sub = W.subjectHolder.position;
   if (W.look === 'day') W.sun.position.set(sub.x - 9, 16, sub.z + 8); else W.sun.position.set(sub.x + 6, 7, sub.z - 26);
@@ -224,9 +227,9 @@ function seg(id, key, attr, cast = (v) => v, after) {
 seg('subjects', 'kind', 'k', String, () => { W.setSubject(st.kind, W.onPhoto); autoFrame(false, true); });
 seg('blades', 'blades', 'b', Number);
 seg('cocs', 'coc', 'c');
-seg('units', 'units', 'u', String, () => { localStorage.setItem('dof.units', st.units); W.setMarkerUnits(st.units); dirty.lens = true; });
-$('tPeak').addEventListener('click', () => { st.peak = !st.peak; changed(); });
-$('tLook').addEventListener('click', () => { st.look = st.look === 'day' ? 'dusk' : 'day'; W.setLook(st.look); changed(); });
+seg('units', 'units', 'u', String, () => { localStorage.setItem('dof.units', st.units); W.setMarkerUnits(st.units); dirty.lens = true; drawSaved(); });
+$('tPeak').addEventListener('click', () => { st.peak = !st.peak; changed(); toast(st.peak ? 'Show sharp: green outlines mark everything that is in focus in the lens view' : 'Sharp outlines off'); });
+$('tLook').addEventListener('click', () => { st.look = st.look === 'day' ? 'dusk' : 'day'; W.setLook(st.look); changed(); toast(st.look === 'day' ? 'Daytime: street and lens view in daylight' : 'Dusk: lights on, best for bokeh'); });
 $('swap').addEventListener('click', (e) => { e.stopPropagation(); st.big = st.big === 'lens' ? 'set' : 'lens'; layout(); });
 $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.big = b.dataset.v; layout(); if (st.big === 'set') autoFrame(); });
 $('recenter').addEventListener('click', () => autoFrame(false, true));
@@ -293,7 +296,7 @@ function syncUI() {
   for (const [id, key, attr] of [['subjects', 'kind', 'k'], ['blades', 'blades', 'b'], ['cocs', 'coc', 'c'], ['units', 'units', 'u']])
     for (const b of $(id).children) b.classList.toggle('on', String(st[key]) === b.dataset[attr]);
   $('tPeak').setAttribute('aria-pressed', st.peak);
-  $('tLook').textContent = st.look === 'day' ? 'Daylight' : 'Dusk';
+  $('tLook').innerHTML = `<i class="lk ${st.look}"></i>${st.look === 'day' ? 'Day' : 'Dusk'}`;
   [...presBox.children].forEach((b, i) => b.classList.toggle('on', i === presetOn));
   $('lfInfo').textContent = `${st.f} mm · f/${fmtN(st.N)} · ${R.sen.name}`;
   facts(R);
@@ -340,46 +343,152 @@ $('share').addEventListener('click', async () => {
 let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
 
-// ---------------- distance ruler ----------------
-const RMIN = 0.25, RMAX = 300;
-function rx(m) { const w = $('ruler').clientWidth - 64; return 22 + Math.max(0, Math.min(1, logMap(Math.min(Math.max(m, RMIN), RMAX), RMIN, RMAX))) * w; }
-function rinv(x) { const w = $('ruler').clientWidth - 64; return logUn(Math.max(0, Math.min(1, (x - 22) / w)), RMIN, RMAX); }
-function drawRuler(d) {
-  const svg = $('rulerSvg'); const w = $('ruler').clientWidth, h = $('ruler').clientHeight;
-  const y = h - 22;
-  const ticks = st.units === 'imperial' ? [1, 3, 10, 30, 100, 300, 1000].map(ft => [ft * 0.3048, `${ft} ft`]) : [0.5, 1, 2, 5, 10, 20, 50, 100].map(m => [m, `${m} m`]);
-  const n = rx(d.near), f = isFinite(d.far) ? rx(d.far) : w - 18;
-  let s = `<defs><linearGradient id="gz" x1="0" x2="1"><stop offset="0" stop-color="#47e0a8" stop-opacity=".35"/><stop offset=".5" stop-color="#47e0a8" stop-opacity=".75"/><stop offset="1" stop-color="#47e0a8" stop-opacity=".35"/></linearGradient></defs>`;
-  s += `<rect x="22" y="${y - 3}" width="${w - 64}" height="6" rx="3" fill="#2a2d35"/>`;
-  s += `<rect x="${n}" y="${y - 7}" width="${Math.max(3, f - n)}" height="14" rx="5" fill="url(#gz)" stroke="#47e0a8" stroke-width="1"/>`;
-  for (const [m, t] of ticks) { const x = rx(m); s += `<line x1="${x}" x2="${x}" y1="${y + 7}" y2="${y + 11}" stroke="#55595f"/><text x="${x}" y="${y + 21}" text-anchor="middle">${t}</text>`; }
-  if (isFinite(d.hyper) && d.hyper < RMAX) { const x = rx(d.hyper); s += `<path d="M${x - 5} ${y - 13}h10l-5 6z" fill="#ffd166"/>`; }
-  s += `<text x="${w - 12}" y="${y + 4}" text-anchor="end" style="font-size:14px;fill:${isFinite(d.far) ? '#55595f' : '#47e0a8'}">∞</text>`;
-  s += `<g transform="translate(6 ${y - 6})"><rect width="11" height="9" rx="2" fill="#a9a49b"/><rect x="8" y="2.5" width="5" height="4" fill="#a9a49b"/></g>`;
-  svg.innerHTML = s;
-  const ks = $('rkSubject'), kf = $('rkFocus');
-  ks.style.left = rx(cur.subject) + 'px'; ks.style.top = (y - 13) + 'px';
-  kf.style.left = rx(cur.focus) + 'px'; kf.style.top = (y - 26) + 'px';
-  kf.classList.toggle('hide', st.link);
+// ---------------- depth of field strip: the shot from the side ----------------
+// Linear scale from the camera (0) to a range that fits the shot; the last stretch squeezes the far distance up to infinity.
+const dbScene = $('dbScene');
+const DB = { zoom: false, frozen: null, camX: 0 };
+const GROUND = 24;
+function niceStep(range, units) {
+  const u = units === 'imperial' ? 0.3048 : 1, r = range / u / 6;
+  const p = Math.pow(10, Math.floor(Math.log10(r))), n = r / p;
+  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p * u;
 }
-function dragKnob(el, key) {
+function dbDomain(d) {
+  if (DB.frozen) return DB.frozen;
+  if (DB.zoom) {
+    const far = isFinite(d.far) ? d.far : Math.max(d.near * 3, cur.focus * 2);
+    const span = Math.max(far - d.near, 0.05);
+    return { a: Math.max(0, d.near - span * 0.45), b: far + span * 0.45 };
+  }
+  const want = Math.max(cur.subject * 1.45, Math.min(cur.bg, cur.subject * 4) * 1.12, isFinite(d.far) ? Math.min(d.far * 1.08, cur.subject * 3) : 0, cur.focus * 1.2, 1.5);
+  const st_ = niceStep(want, st.units);
+  return { a: 0, b: Math.ceil(want / st_) * st_ };
+}
+function dbX(m, D, w) {
+  // 7% to 86% linear; 86% to 96% squeezed (b .. 25b); infinity at 97.5%
+  const L0 = w * 0.07, L1 = w * 0.86, L2 = w * 0.96;
+  if (m === Infinity) return w * 0.975;
+  if (m <= D.b) return L0 + (m - D.a) / (D.b - D.a) * (L1 - L0);
+  return L1 + Math.min(1, Math.log(m / D.b) / Math.log(25)) * (L2 - L1);
+}
+function dbInv(x, D, w) {
+  const L0 = w * 0.07, L1 = w * 0.86, L2 = w * 0.96;
+  if (x <= L1) return D.a + (x - L0) / (L1 - L0) * (D.b - D.a);
+  return D.b * Math.pow(25, Math.min(1, (x - L1) / (L2 - L1)));
+}
+let subImgKind = '';
+function drawBar(d) {
+  const w = dbScene.clientWidth, h = dbScene.clientHeight; if (!w) return;
+  dbScene.classList.toggle('day', W.look === 'day');
+  const D = dbDomain(d), gy = h - GROUND;
+  // numbers
+  const c = cocFor({ w: cur.sw, h: cur.sh }, st.coc);
+  const tot = d.front + (isFinite(d.back) ? d.back : 0);
+  $('dbTot').textContent = isFinite(d.total) ? fmt(d.total) : 'to infinity';
+  $('dbNear').textContent = fmt(d.near); $('dbFar').textContent = fmt(d.far);
+  $('dbCoc').textContent = `${c.toFixed(3)} mm`;
+  $('dbFront').textContent = `${fmt(d.front)}${isFinite(d.back) ? ` (${Math.round(d.front / tot * 100)}%)` : ''}`;
+  $('dbBack').textContent = isFinite(d.back) ? `${fmt(d.back)} (${Math.round(d.back / tot * 100)}%)` : 'everything';
+  $('dbHyp').textContent = w < 600 ? fmt(d.hyper) : `${fmt(d.hyper)} (sharp from ${fmt(d.hyper / 2)})`;
+  // ground, ticks, hyperfocal
+  const step = niceStep(D.b - D.a, st.units), u = st.units === 'imperial' ? 0.3048 : 1;
+  let s = `<rect x="0" y="${gy}" width="${w}" height="${GROUND}" fill="${W.look === 'day' ? '#b9b2a6' : '#3a302c'}"/><rect x="0" y="${gy}" width="${w}" height="2" fill="${W.look === 'day' ? '#8f887d' : '#5a4a42'}"/>`;
+  const first = Math.ceil(D.a / step) * step;
+  for (let m = first; m <= D.b + 1e-6; m += step) {
+    const x = dbX(m, D, w); const v = +(m / u).toFixed(2);
+    s += `<line x1="${x}" x2="${x}" y1="${gy + 2}" y2="${gy + 7}" stroke="currentColor" opacity=".6"/><text x="${x}" y="${gy + 18}" text-anchor="middle">${v}${m === first || m + step > D.b + 1e-6 ? (st.units === 'imperial' ? ' ft' : ' m') : ''}</text>`;
+    for (let k = 1; k < 5; k++) { const xm = dbX(m + step * k / 5, D, w); if (m + step * k / 5 <= D.b) s += `<line x1="${xm}" x2="${xm}" y1="${gy + 2}" y2="${gy + 5}" stroke="currentColor" opacity=".35"/>`; }
+  }
+  if (w > 600) for (const k of [3, 10]) { const x = dbX(D.b * k, D, w); s += `<line x1="${x}" x2="${x}" y1="${gy + 2}" y2="${gy + 6}" stroke="currentColor" opacity=".5"/><text x="${x}" y="${gy + 18}" text-anchor="middle" opacity=".75">${Math.round(D.b * k / u)}</text>`; }
+  s += `<text x="${w * 0.975}" y="${gy + 19}" text-anchor="middle" style="font-size:14px">∞</text>`;
+  const hc = W.look === 'day' ? '#a86a00' : '#ffd166';
+  if (isFinite(d.hyper)) { const x = dbX(d.hyper, D, w); s += `<path d="M${x - 6} ${gy - 1}l6 -8l6 8z" fill="${hc}"/><text x="${x}" y="${gy - 12}" text-anchor="middle" style="fill:${hc}">H</text>`; }
+  $('dbSvg').setAttribute('viewBox', `0 0 ${w} ${h}`); $('dbSvg').innerHTML = s;
+  $('dbSvg').style.color = W.look === 'day' ? '#1d222a' : '#f3efe8';
+  // sharp zone
+  const zn = dbX(d.near, D, w), zf = dbX(d.far, D, w);
+  Object.assign($('dbZone').style, { left: zn + 'px', width: Math.max(2, zf - zn) + 'px' });
+  // camera, subject, focus, background
+  const camX = dbX(DB.camX, D, w);
+  const cam = $('dbCam'); cam.style.left = (camX - cam.offsetWidth * 0.42) + 'px';
+  cam.style.visibility = DB.camX < D.a - 0.01 ? 'hidden' : '';
+  const img = $('dbSubImg'), S = W.subject.userData;
+  if (subImgKind !== st.kind) { subImgKind = st.kind; img.src = { person: 'photos/person.webp', dog: 'photos/dog.webp', flower: 'photos/flower.webp' }[st.kind]; }
+  const hh = (h - GROUND - 26) * Math.max(0.36, Math.min(1, (S.height || 1.78) / 1.78));
+  const sub = $('dbSub'); sub.style.height = hh + 'px';
+  const fx = { person: 0.5, dog: 0.4, flower: 0.33 }[st.kind] ?? 0.5;
+  sub.style.left = (dbX(DB.camX + cur.subject, D, w) - sub.offsetWidth * fx) + 'px';
+  $('dbFocus').style.left = dbX(DB.camX + cur.focus, D, w) + 'px';
+  const bgM = DB.camX + Math.max(cur.bg, cur.subject + 0.3), bgel = $('dbBg');
+  bgel.style.left = (dbX(bgM, D, w) - bgel.offsetWidth / 2) + 'px';
+  // labels: the focus line is named only when it leaves the subject; crowded names hide
+  const sx = dbX(DB.camX + cur.subject, D, w), fxp = dbX(DB.camX + cur.focus, D, w), bx = dbX(bgM, D, w);
+  $('dbFocus').classList.toggle('quiet', st.link || Math.abs(fxp - sx) < 56);
+  $('dbFocus').classList.toggle('linked', st.link);
+  bgel.classList.toggle('quiet', Math.abs(bx - sx) < 74);
+  sub.classList.toggle('quiet', Math.abs(sx - camX) < 64);
+}
+$('dbZoom').addEventListener('click', () => { DB.zoom = !DB.zoom; $('dbZoom').setAttribute('aria-pressed', DB.zoom); $('dbZoom').textContent = DB.zoom ? 'Show all' : 'Zoom'; });
+function dbDrag(el, onMove) {
   el.addEventListener('pointerdown', (e) => {
-    el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing';
-    const r = $('ruler').getBoundingClientRect();
+    e.preventDefault(); e.stopPropagation();
+    el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    const d = dofCalc({ f: cur.f, N: cur.N, s: cur.focus, c: cocFor({ w: cur.sw, h: cur.sh }, st.coc) });
+    DB.frozen = dbDomain(d);
+    const start = { subject: st.subject, focus: st.focus, bg: st.bg };
     const move = (ev) => {
-      const v = round2(rinv(ev.clientX - r.left));
-      st[key] = v; if (st.link) { st.focus = v; st.subject = v; }
+      const r = dbScene.getBoundingClientRect();
+      onMove(dbInv(ev.clientX - r.left, DB.frozen, r.width), start);
+      cur.subject = st.subject; cur.focus = st.focus; cur.bg = Math.max(st.bg, st.subject + 0.3);
       changed();
     };
-    const up = () => { el.removeEventListener('pointermove', move); el.style.cursor = ''; };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up, { once: true });
-    e.stopPropagation();
+    const up = () => {
+      el.removeEventListener('pointermove', move); el.classList.remove('drag');
+      DB.frozen = null; DB.camX = 0; userOrbitAt = 0; changed();
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up, { once: true }); el.addEventListener('pointercancel', up, { once: true });
   });
 }
-dragKnob($('rkSubject'), 'subject'); dragKnob($('rkFocus'), 'focus');
+const clampD = v => round2(Math.max(0.2, Math.min(300, v)));
+dbDrag($('dbSub'), (m) => { st.subject = clampD(m - DB.camX); if (st.link) st.focus = st.subject; });
+dbDrag($('dbFocus'), (m) => { st.focus = clampD(m - DB.camX); st.link = Math.abs(st.focus - st.subject) < 0.03 * st.subject; if (st.link) st.focus = st.subject; });
+dbDrag($('dbBg'), (m) => { st.bg = clampD(Math.max(m - DB.camX, st.subject + 0.3)); });
+dbDrag($('dbCam'), (m, s0) => {
+  // moving the camera moves every distance by the same amount
+  const lim = Math.min(s0.subject, s0.focus) - 0.2;
+  DB.camX = Math.max(-s0.subject * 2, Math.min(lim, m));
+  st.subject = clampD(s0.subject - DB.camX); st.focus = clampD(s0.focus - DB.camX); st.bg = clampD(s0.bg - DB.camX);
+});
+
+// ---------------- saved setups ----------------
+const SAVE_KEYS = ['f', 'N', 'subject', 'focus', 'bg', 'sensor', 'kind', 'look', 'blades', 'coc', 'link'];
+function loadSaved() { try { return JSON.parse(localStorage.getItem('dof.saved') || '[]'); } catch { return []; } }
+function drawSaved() {
+  const L = loadSaved(), box = $('savedList');
+  box.innerHTML = L.length ? '' : '<div class="empty">Nothing saved yet. Set up a shot and press Save.</div>';
+  L.forEach((v, i) => {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<b>${v.f} mm · f/${fmtN(v.N)}</b><small>${fmt(v.subject)} · ${sensorOf(v.sensor).name}</small><button aria-label="Remove">×</button>`;
+    r.addEventListener('click', (e) => {
+      if (e.target.closest('button')) { const M = loadSaved(); M.splice(i, 1); localStorage.setItem('dof.saved', JSON.stringify(M)); drawSaved(); toast('Removed'); return; }
+      const kindChanged = v.kind !== st.kind;
+      for (const k of SAVE_KEYS) if (k in v) st[k] = v[k];
+      if (kindChanged) W.setSubject(st.kind, W.onPhoto);
+      if (W.look !== st.look) W.setLook(st.look);
+      changed(); layout(); autoFrame(false, true); toast('Setup loaded');
+    });
+    box.appendChild(r);
+  });
+}
+$('saveBtn').addEventListener('click', () => {
+  const L = loadSaved(); const v = {}; for (const k of SAVE_KEYS) v[k] = st[k];
+  L.unshift(v); localStorage.setItem('dof.saved', JSON.stringify(L.slice(0, 12))); drawSaved(); toast('Saved. It stays in this browser.');
+});
+drawSaved();
 
 // ---------------- pointer: drag the subject on the set, tap to focus in the lens ----------------
 const ray = new THREE.Raycaster(); ray.layers.set(0);
+const lensRay = new THREE.Raycaster(); lensRay.layers.set(0); lensRay.layers.enable(2);
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let dragging = false;
 function inRect(x, y, r) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
@@ -420,8 +529,8 @@ $('lensframe').addEventListener('click', (e) => {
   const lf = $('lensframe').getBoundingClientRect();
   if (!rects.setBig || st.big === 'lens') {
     const v = new THREE.Vector2((e.clientX - lf.left) / lf.width * 2 - 1, -((e.clientY - lf.top) / lf.height) * 2 + 1);
-    ray.setFromCamera(v, lensCam);
-    const hits = ray.intersectObjects(scene.children, true).filter(h => h.object.layers.mask & 1 && !(h.object.material && h.object.material.side === THREE.BackSide && h.distance > 500));
+    lensRay.setFromCamera(v, lensCam);
+    const hits = lensRay.intersectObjects(scene.children, true).filter(h => h.object.visible && h.object.layers.mask & 5 && !(h.object.isPoints || h.object.isLine) && !(h.object.material && h.object.material.side === THREE.BackSide && h.distance > 500));
     const hit = hits[0];
     const dist = hit ? Math.max(0.2, -hit.point.clone().sub(lensCam.position).z) : 300;
     st.link = Math.abs(dist - st.subject) < 0.05 * st.subject;
@@ -521,7 +630,7 @@ function frame(now) {
   if (dirty.lens) {
     const sen = sensorOf(st.sensor);
     const c = cocFor({ w: cur.sw, h: cur.sh }, st.coc);
-    dofFx.render(scene, lensCam, { f: cur.f, N: cur.N, focus: cur.focus, sensorW: cur.sw, coc: c, blades: st.blades, peak: st.peak, exposure: 1 });
+    dofFx.render(scene, lensCam, { f: cur.f, N: cur.N, focus: cur.focus, sensorW: cur.sw, coc: c, blades: st.blades, peak: st.peak, exposure: W.look === 'day' ? 1.05 : 1.75 });
     dirty.lens = false;
     void sen;
   }
@@ -544,7 +653,7 @@ function frame(now) {
   renderer.setScissorTest(false);
   const ds = summary();
   placeLabels(ds);
-  if (frameCount++ % 2 === 0 || moved) drawRuler(ds);
+  if (frameCount++ % 2 === 0 || moved) drawBar(ds);
   if (!STILL) requestAnimationFrame(frame);
 }
 
@@ -565,6 +674,7 @@ requestAnimationFrame(frame);
 
 // test hooks
 window.__dof = {
+  lensCam, W, rects: () => rects,
   st, cur, set(k, v) { st[k] = v; if (k === 'kind') W.setSubject(v, W.onPhoto); if (k === 'look') W.setLook(v); if (k === 'sensor') layout(); changed(); },
   preset: applyPreset, swap(v) { st.big = v; layout(); }, settle() { for (const k of ['f', 'N', 'subject', 'focus']) cur[k] = st[k]; const s = sensorOf(st.sensor); cur.sw = s.w; cur.sh = s.h; frameAnim && (frameAnim.t = 0.999); stepFrame(1); dirty.lens = true; },
   og() { const h = SW / 1.5; rects.lens = { x: 0, y: (SH - h) / 2, w: SW, h }; rects.set = { x: 0, y: 0, w: 0, h: 0 }; rects.setBig = false; dofFx.setSize(SW, h); dirty.lens = true; },

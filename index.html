@@ -54,14 +54,32 @@
     </div>
     <div class="viewtag" id="viewtag"><div class="seg vsw" id="views"><button data-v="lens">Lens view</button><button data-v="set">Set view</button></div><small id="vtHint"></small></div>
     <div class="stagebtns">
-      <button class="chipbtn" id="tPeak" aria-pressed="false" title="Outline what is in focus">Peaking</button>
-      <button class="chipbtn" id="tLook" title="Change the time of day">Dusk</button>
+      <button class="chipbtn" id="tPeak" aria-pressed="false" title="Outline what is in focus in the lens view (focus peaking)">Show sharp</button>
+      <button class="chipbtn" id="tLook" title="Switch between day and dusk">Dusk</button>
       <button class="chipbtn icon" id="recenter" title="Frame the set again"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg></button>
     </div>
-    <div class="ruler" id="ruler">
-      <svg id="rulerSvg" preserveAspectRatio="none"></svg>
-      <div class="rk" id="rkSubject" title="Drag to move the subject"></div>
-      <div class="rk focus" id="rkFocus" title="Drag to move the focus"></div>
+  </section>
+
+  <section class="dofbar" id="dofbar" aria-label="Depth of field from the side">
+    <div class="db-head">
+      <h2>Depth of field</h2>
+      <div class="db-tot">Total <b id="dbTot">–</b> <span>(<i class="n" id="dbNear">–</i> to <i class="f" id="dbFar">–</i>)</span></div>
+      <button class="chipbtn" id="dbZoom" aria-pressed="false" title="Zoom in on the sharp zone">Zoom</button>
+    </div>
+    <div class="db-stats">
+      <span>Circle of confusion <b id="dbCoc">–</b></span>
+      <span>In front <b class="n" id="dbFront">–</b></span>
+      <span>Behind <b class="f" id="dbBack">–</b></span>
+      <span>Hyperfocal <b id="dbHyp">–</b></span>
+    </div>
+    <div class="db-scene" id="dbScene">
+      <svg id="dbSvg" preserveAspectRatio="none"></svg>
+      <div class="db-zone" id="dbZone"></div>
+      <div class="db-obj db-bg" id="dbBg" title="Background. Drag to move it"><svg viewBox="0 0 80 120"><rect x="36" y="62" width="8" height="58" rx="2"/><circle cx="40" cy="40" r="26"/><circle cx="22" cy="56" r="17"/><circle cx="58" cy="56" r="17"/><circle cx="40" cy="22" r="18"/></svg><em>Background</em></div>
+      <div class="db-obj db-sub" id="dbSub" title="Subject. Drag to move it"><img id="dbSubImg" alt="" draggable="false"><em>Subject</em></div>
+      <div class="db-focus" id="dbFocus" title="Focus. Drag to move it"><i></i><em>Focus</em></div>
+      <div class="db-obj db-cam" id="dbCam" title="Camera. Drag to change the distance"><svg viewBox="0 0 64 170"><circle cx="27" cy="18" r="11"/><rect x="22" y="27" width="9" height="8"/><path d="M15 36 Q27 29 39 36 L41 94 L14 94 Z"/><path d="M15 92 L18 164 L27 164 L28.5 106 L31 164 L40 164 L41 92 Z"/><ellipse cx="21" cy="165" rx="7" ry="4"/><ellipse cx="36" cy="165" rx="7" ry="4"/><path d="M19 40 L31 31 L37 22" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 42 L44 33 L46 23" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><rect x="31" y="11" width="19" height="13" rx="2.5"/><rect x="48" y="13" width="10" height="9" rx="1.5"/></svg><em>Camera</em></div>
+      <div class="db-hint" id="dbHint">Drag the camera, the subject, the focus line or the background</div>
     </div>
   </section>
 
@@ -116,6 +134,11 @@
     </div>
 
     <div class="facts" id="facts"></div>
+
+    <div class="ctl saved">
+      <div class="ch"><label>Saved setups</label><button class="chipbtn" id="saveBtn">Save this setup</button></div>
+      <div class="savedlist" id="savedList"></div>
+    </div>
 
     <div class="ctl">
       <div class="ch"><label>Sharpness standard</label><output id="oCoc">0.030 mm</output></div>

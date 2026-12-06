@@ -76,11 +76,12 @@ export const SUBJECTS = {
   dog: { src: 'photos/dog.webp', h: 0.82, fx: 0.22, fy: 0.13, name: 'Dog' },
   flower: { src: 'photos/flower.webp', h: 0.68, fx: 0.235, fy: 0.29, base: 0.78, name: 'Flower' },
 };
-export const BACKDROPS = { dusk: 'photos/night.jpg', day: 'photos/day.jpg' };
+// hz: the photo's horizon (eye level) as a fraction from the top, so its ground lines up with the street's
+export const BACKDROPS = { dusk: { src: 'photos/night.jpg', hz: 0.6 }, day: { src: 'photos/day.jpg', hz: 0.68 } };
 const loader = new THREE.TextureLoader();
 const texCache = {};
 function photoTex(src, onLoad) {
-  if (texCache[src]) { if (texCache[src].image) onLoad?.(); else texCache[src].userData.wait.push(onLoad); return texCache[src]; }
+  if (texCache[src]) { if (texCache[src].image) queueMicrotask(() => onLoad?.()); else texCache[src].userData.wait.push(onLoad); return texCache[src]; }
   const t = loader.load(src, () => { for (const f of t.userData.wait) f?.(); });
   t.userData.wait = [onLoad];
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -243,7 +244,7 @@ export function buildSet(scene) {
   // distance markers: little number stands on the right edge of the walk, plus a tape line on the ground
   W.markers = new THREE.Group(); L0.add(W.markers);
   const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 300), new THREE.MeshStandardMaterial({ color: '#f1ebe1', roughness: 0.6 }));
-  tape.rotation.x = -Math.PI / 2; tape.position.set(1.9, 0.003, -150); L0.add(tape);
+  tape.rotation.x = -Math.PI / 2; tape.position.set(1.9, 0.003, -150); L0.add(tape); W.tape = tape;
   W.markerList = [];
   for (const m of [1, 2, 3, 4, 5, 7, 10, 15, 20, 30, 50, 100]) {
     const g = new THREE.Group(); g.position.set(1.9, 0, -m);
@@ -276,9 +277,10 @@ export function buildSet(scene) {
   scene.fog = new THREE.Fog('#2a3350', 60, 420);
   W.fog = scene.fog;
 
-  // the street is only seen from the set camera (layer 2); the lens sees the photos (layer 0)
+  // the street and the photos are one world: both cameras see layers 0 and 2. Distance markers are set-view helpers (layer 1).
   L0.traverse(o => o.layers.set(2));
   sky.layers.set(2);
+  W.markers.traverse(o => o.layers.set(1)); W.tape.layers.set(1);
 
   // the subject: a photo card
   W.subjectHolder = new THREE.Group(); scene.add(W.subjectHolder);
@@ -307,7 +309,9 @@ export function buildSet(scene) {
   }));
   scene.add(W.backdrop);
   W.setBackdrop = (look, onLoad) => {
-    const t = photoTex(BACKDROPS[look] || BACKDROPS.dusk, () => { W.backdrop.userData.asp = t.image.width / t.image.height; onLoad?.(); });
+    const B = BACKDROPS[look] || BACKDROPS.dusk;
+    W.backdrop.userData.hz = B.hz;
+    const t = photoTex(B.src, () => { W.backdrop.userData.asp = t.image.width / t.image.height; onLoad?.(); });
     bdU.map.value = t; bdU.uBoost.value = look === 'day' ? 1.2 : 4;
   };
 
