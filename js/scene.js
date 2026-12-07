@@ -71,13 +71,15 @@ function labelTex(text, { bg = '#f5efe6', fg = '#1d1a17', w = 256, h = 128, font
 
 // ---------- subjects: real photos (Pexels), cut out, standing as cards ----------
 // h: real height in metres; fx, fy: where the face is in the picture (0..1 from left, from top); base: stand height.
+// files live at the site root; this module is at /js/, so paths work from any page
+const ROOT = new URL('../', import.meta.url).href;
 export const SUBJECTS = {
-  person: { src: 'photos/person.webp', h: 1.78, fx: 0.5, fy: 0.075, name: 'Person' },
-  dog: { src: 'photos/dog.webp', h: 0.82, fx: 0.22, fy: 0.13, name: 'Dog' },
-  flower: { src: 'photos/flower.webp', h: 0.68, fx: 0.235, fy: 0.29, base: 0.78, name: 'Flower' },
+  person: { src: ROOT + 'photos/person.webp', h: 1.78, fx: 0.5, fy: 0.075, name: 'Person' },
+  dog: { src: ROOT + 'photos/dog.webp', h: 0.82, fx: 0.22, fy: 0.13, name: 'Dog' },
+  flower: { src: ROOT + 'photos/flower.webp', h: 0.68, fx: 0.235, fy: 0.29, base: 0.78, name: 'Flower' },
 };
 // hz: the photo's horizon (eye level) as a fraction from the top, so its ground lines up with the street's
-export const BACKDROPS = { dusk: { src: 'photos/night.jpg', hz: 0.6 }, day: { src: 'photos/day.jpg', hz: 0.68 } };
+export const BACKDROPS = { dusk: { src: ROOT + 'photos/night.jpg', hz: 0.6 }, day: { src: ROOT + 'photos/day.jpg', hz: 0.68 } };
 const loader = new THREE.TextureLoader();
 const texCache = {};
 function photoTex(src, onLoad) {

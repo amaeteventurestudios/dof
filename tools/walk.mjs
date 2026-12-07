@@ -37,7 +37,7 @@ for (const k of (process.env.SIZES || 'laptop,phone').split(',')) {
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   page.on('pageerror', e => errs.push('PAGE ' + e.message));
-  await page.goto(`${BASE}/?still`, { waitUntil: 'load' });
+  await page.goto(`${BASE}/app/?still`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__dof, null, { timeout: 60000 }); await page.waitForTimeout(1500);
   await page.evaluate(() => localStorage.removeItem('dof.saved'));
   const shot = async (name) => {

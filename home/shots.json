@@ -1,0 +1,52 @@
+[
+ {
+  "hash": "bg=25&sensor=ff&f=85&N=1.8&subject=2.6&focus=2.6&link=1&kind=person&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "85 mm · f/1.8 · Full frame",
+  "name": "Portrait"
+ },
+ {
+  "hash": "bg=30&sensor=ff&f=135&N=2&subject=2.2&focus=2.2&link=1&kind=person&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "135 mm · f/2 · Full frame",
+  "name": "Headshot"
+ },
+ {
+  "hash": "bg=30&sensor=ff&f=35&N=8&subject=4&focus=4&link=1&kind=person&look=day&blades=0&coc=standard&units=imperial",
+  "info": "35 mm · f/8 · Full frame",
+  "name": "Street"
+ },
+ {
+  "hash": "bg=60&sensor=ff&f=24&N=11&subject=9&focus=1.77&link=0&kind=person&look=day&blades=0&coc=standard&units=imperial",
+  "info": "24 mm · f/11 · Full frame",
+  "name": "Landscape"
+ },
+ {
+  "hash": "bg=20&sensor=phone&f=6.9&N=1.8&subject=1.6&focus=1.6&link=1&kind=person&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "6.9 mm · f/1.8 · Phone main camera",
+  "name": "Phone"
+ },
+ {
+  "hash": "bg=15&sensor=apsc&f=56&N=1.4&subject=2.2&focus=2.2&link=1&kind=dog&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "56 mm · f/1.4 · APS-C",
+  "name": "Pet"
+ },
+ {
+  "hash": "bg=70&sensor=ff&f=600&N=4&subject=22&focus=22&link=1&kind=dog&look=day&blades=0&coc=standard&units=imperial",
+  "info": "600 mm · f/4 · Full frame",
+  "name": "Wildlife"
+ },
+ {
+  "hash": "bg=8&sensor=ff&f=100&N=2.8&subject=1.1&focus=1.1&link=1&kind=flower&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "100 mm · f/2.8 · Full frame",
+  "name": "Close-up"
+ },
+ {
+  "hash": "bg=20&sensor=s35&f=50&N=2.8&subject=3&focus=3&link=1&kind=person&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "50 mm · f/2.8 · Super 35 (cinema)",
+  "name": "Cinema"
+ },
+ {
+  "hash": "bg=20&sensor=mf&f=110&N=2&subject=3&focus=3&link=1&kind=person&look=dusk&blades=0&coc=standard&units=imperial",
+  "info": "110 mm · f/2 · Medium format",
+  "name": "Medium format"
+ }
+]

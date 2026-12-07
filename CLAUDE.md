@@ -10,6 +10,7 @@ A 3D depth of field simulator at dof-simulator.amaete.com: a street set with a c
 - Phone-first, but check the owner's screens: iMac 1920x1080, 16" laptop 1728x1117, phone 390x664 (and 390x844, 844x390). Never let 3D art cover text; centre headings on phones. Respect prefers-reduced-motion.
 - US units (feet) by default, metres on the chip.
 
+- Landing page at `/` (`index.html`, `css/home.css`, `js/home.js`); the simulator lives at `/app/` (`app/index.html`). Old links with settings in the hash (`/#f=...`) forward to `/app/`. Every picture and clip on the landing page is rendered by the simulator: `node tools/media.mjs clips,stills,hero,shots` writes `home/`. Re-run it after changing the look. `node tools/shot-home.mjs` checks the landing page at each size (headings must stay on one line).
 - The depth of field strip under the stage (`drawBar` in js/app.js) is the shot seen from the side: drag the camera, subject, focus line and background. Saved setups live in localStorage (`dof.saved`).
 
 ## Testing

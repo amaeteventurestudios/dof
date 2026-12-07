@@ -413,7 +413,7 @@ function drawBar(d) {
   const cam = $('dbCam'); cam.style.left = (camX - cam.offsetWidth * 0.42) + 'px';
   cam.style.visibility = DB.camX < D.a - 0.01 ? 'hidden' : '';
   const img = $('dbSubImg'), S = W.subject.userData;
-  if (subImgKind !== st.kind) { subImgKind = st.kind; img.src = { person: 'photos/person.webp', dog: 'photos/dog.webp', flower: 'photos/flower.webp' }[st.kind]; }
+  if (subImgKind !== st.kind) { subImgKind = st.kind; img.src = new URL(`../photos/${st.kind}.webp`, import.meta.url).href; }
   const hh = (h - GROUND - 26) * Math.max(0.36, Math.min(1, (S.height || 1.78) / 1.78));
   const sub = $('dbSub'); sub.style.height = hh + 'px';
   const fx = { person: 0.5, dog: 0.4, flower: 0.33 }[st.kind] ?? 0.5;
@@ -677,6 +677,7 @@ window.__dof = {
   lensCam, W, rects: () => rects,
   st, cur, set(k, v) { st[k] = v; if (k === 'kind') W.setSubject(v, W.onPhoto); if (k === 'look') W.setLook(v); if (k === 'sensor') layout(); changed(); },
   preset: applyPreset, swap(v) { st.big = v; layout(); }, settle() { for (const k of ['f', 'N', 'subject', 'focus']) cur[k] = st[k]; const s = sensorOf(st.sensor); cur.sw = s.w; cur.sh = s.h; frameAnim && (frameAnim.t = 0.999); stepFrame(1); dirty.lens = true; },
-  og() { const h = SW / 1.5; rects.lens = { x: 0, y: (SH - h) / 2, w: SW, h }; rects.set = { x: 0, y: 0, w: 0, h: 0 }; rects.setBig = false; dofFx.setSize(SW, h); dirty.lens = true; },
+  og(asp = 1.5) { const h = Math.min(SW / asp, SH), w = h * asp; if (w < SW) { rects.lens = { x: (SW - w) / 2, y: 0, w, h }; rects.set = { x: 0, y: 0, w: 0, h: 0 }; rects.setBig = false; dofFx.setSize(w, h); dirty.lens = true; return rects.lens; } return this.og0(); },
+  og0() { const h = SW / 1.5; rects.lens = { x: 0, y: (SH - h) / 2, w: SW, h }; rects.set = { x: 0, y: 0, w: 0, h: 0 }; rects.setBig = false; dofFx.setSize(SW, h); dirty.lens = true; return rects.lens; },
   render() { last = performance.now(); frame(performance.now()); }, compute: () => compute(st),
 };
